@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Suivi chats</title>
+<meta name="claude:search" content="Application de suivi de chats en français. On note les comptes rendus vétérinaires, les commandes de médicaments et d’alimentation, par chat. Un texte libre peut pré-remplir les champs. Chaque fiche se copie en un geste, champ par champ ou en bloc (texte, CSV, JSON), avec un statut à saisir ou saisi. Données stockées sur l’appareil.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f7f6f2;--card:#fff;--ink:#23302a;--mut:#76817a;--line:#e0ddd4;--acc:#4f7d5c;--acc-t:#fff;--chip:#e6efe8;--warn:#b5654a;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14171a;--card:#1d2226;--ink:#e6eae5;--mut:#8a948e;--line:#353d3b;--acc:#8fb596;--acc-t:#14201a;--chip:#27312c;--warn:#e2a583;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14171a;--card:#1d2226;--ink:#e6eae5;--mut:#8a948e;--line:#353d3b;--acc:#8fb596;--acc-t:#14201a;--chip:#27312c;--warn:#e2a583;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+button,input,textarea,select{font:inherit;color:inherit}
+.wrap{max-width:760px;margin:0 auto;padding:12px 12px 110px}
+h1{font-family:Georgia,"Times New Roman",serif;font-size:28px;margin:6px 0 10px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sp{justify-content:space-between}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px;cursor:pointer;font-weight:600;font-size:14px}
+.btn.p{background:var(--acc);color:var(--acc-t);border-color:var(--acc)}
+.btn.sm{padding:5px 11px;font-size:12.5px}
+.btn.on{background:var(--acc);color:var(--acc-t);border-color:var(--acc)}
+.btn.d{color:var(--warn)}
+input,textarea,select{width:100%;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+textarea{min-height:90px;resize:vertical}
+.tabs{display:flex;gap:6px;margin:8px 0 12px}
+.tabs .btn{flex:1;text-align:center}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px}
+.card.done{opacity:.62}
+.badge{display:inline-block;background:var(--chip);border-radius:999px;padding:1px 9px;font-size:12px;font-weight:600}
+.mut{color:var(--mut);font-size:13px}
+.sum{margin:4px 0 8px;overflow-wrap:anywhere}
+.fld{display:flex;gap:8px;align-items:flex-start;border-top:1px solid var(--line);padding:7px 0;cursor:pointer}
+.fld span:first-child{color:var(--mut);font-size:13px;min-width:112px}
+.fld span:last-child{flex:1;overflow-wrap:anywhere;white-space:pre-wrap}
+.fab{position:fixed;right:16px;bottom:calc(18px + env(safe-area-inset-bottom,0px));box-shadow:0 4px 14px rgba(0,0,0,.25);padding:13px 20px;font-size:16px;z-index:5}
+#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:999px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:30;max-width:92vw;text-align:center}
+#toast.show{opacity:1}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink);width:min(560px,94vw);max-height:92vh;padding:14px}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+label.l{display:block;margin:10px 0 3px;font-size:13px;color:var(--mut)}
+#prev{min-height:200px;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Suivi chats</h1>
+  <div class="tabs" id="tabs"></div>
+  <div id="view"></div>
+</div>
+<button class="btn p fab" id="add">+ Ajouter</button>
+
+<dialog id="frm">
+  <div class="row sp"><b id="fT">Nouvelle fiche</b><button class="btn sm" id="fX">Fermer</button></div>
+  <div class="row" id="types" style="margin-top:10px"></div>
+  <label class="l">Chat</label>
+  <select id="fcat"></select>
+  <input type="text" id="fnew" placeholder="…ou nouveau chat (nom)" style="margin-top:6px">
+  <label class="l">Texte libre (colle ou dicte tes notes, puis pré-remplis)</label>
+  <textarea id="free" placeholder="Ex. : Minou, véto 12/12 Dr Martin, otite, 4,2 kg, Surolan 2x/jour 10 jours, RDV 20/12, 48 €"></textarea>
+  <div style="margin-top:6px"><button class="btn sm" id="fill">Pré-remplir les champs</button></div>
+  <div id="ff"></div>
+  <div class="row" style="margin-top:14px"><button class="btn p" id="fS">Enregistrer</button><button class="btn d" id="fD" style="display:none">Supprimer</button></div>
+</dialog>
+
+<dialog id="dlg">
+  <div class="row sp"><b id="dT">Exporter</b><button class="btn sm" id="dX">Fermer</button></div>
+  <div class="row" id="fmts" style="margin:10px 0"></div>
+  <label class="mut" style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><input type="checkbox" id="wc" style="width:auto"> Ajouter une ligne « Chat : … » (utile si plusieurs chats)</label>
+  <textarea id="prev" readonly></textarea>
+  <div class="row" style="margin-top:10px"><button class="btn p" id="dCopy">Copier</button><button class="btn" id="dMark" style="display:none">Marquer comme saisis</button></div>
+  <p class="mut">Si la copie est bloquée, sélectionne le texte et copie-le à la main.</p>
+</dialog>
+<div id="toast"></div>
+
+<script>
+var $=function(s){return document.querySelector(s)};
+var D={cats:[],entries:[]};
+try{var raw=localStorage.getItem("suivi-chats-v1");if(raw)D=JSON.parse(raw)}catch(e){}
+function save(){try{localStorage.setItem("suivi-chats-v1",JSON.stringify(D))}catch(e){}}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function toast(t){var e=$("#toast");e.textContent=t;e.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(function(){e.classList.remove("show")},1600)}
+function copy(t,msg){
+  function fb(){var a=document.createElement("textarea");a.value=t;a.style.cssText="position:fixed;opacity:0;top:0";document.body.appendChild(a);a.select();var ok=false;try{ok=document.execCommand("copy")}catch(e){}a.remove();toast(ok?(msg||"Copié"):"Copie bloquée : sélectionne le texte à la main")}
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(function(){toast(msg||"Copié")},fb)}else fb()
+}
+function openD(d){try{d.showModal()}catch(e){d.setAttribute("open","")}}
+function today(){var d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}
+function fd(i){return i?i.split("-").reverse().join("/"):""}
+
+var L={date:"Date",veto:"Vétérinaire",clinique:"Clinique",motif:"Motif",poids:"Poids (kg)",diag:"Diagnostic",traitement:"Traitement prescrit",rdv:"Prochain RDV",prix:"Prix (€)",previ:"Prévi",pec:"PEC",produit:"Produit",poso:"Posologie",qte:"Quantité",fourn:"Fournisseur / pharmacie",notes:"Notes"};
+var PL={med:{produit:"Médicament",date:"Date de commande"},ali:{produit:"Produit / marque",date:"Date de commande"}};
+var KIND={date:"date",rdv:"date",notes:"area"};
+var T={veto:{n:"Compte rendu véto",t:"Compte rendu",o:["date","clinique","@","motif","veto","poids","diag","traitement","rdv","prix","previ","pec","notes"],f:["date","clinique","veto","motif","poids","diag","traitement","rdv","prix","previ","pec","notes"]},
+ med:{n:"Commande médicament",t:"Commande médicament",o:["date","fourn","@","produit","poso","qte","prix","previ","pec","notes"],f:["date","produit","poso","qte","fourn","prix","previ","pec","notes"]},
+ ali:{n:"Commande alimentation",t:"Commande alimentation",o:["date","fourn","@","produit","qte","prix","previ","pec","notes"],f:["date","produit","qte","fourn","prix","previ","pec","notes"]}};
+var KEYS=["date","clinique","veto","motif","poids","diag","traitement","rdv","produit","poso","qte","fourn","prix","previ","pec","notes"];
+function lab(t,k){return (PL[t]&&PL[t][k])||L[k]}
+function cat(id){return D.cats.filter(function(c){return c.id===id})[0]}
+function cname(id){var c=cat(id);return c?c.name:"?"}
+function val(e,k){var v=e.v[k]||"";return KIND[k]==="date"?fd(v):v}
+
+/* ---------- texte / exports ---------- */
+function entText(e,withCat){
+  var o=[];if(withCat)o.push("Chat : "+cname(e.cat));
+  T[e.type].o.forEach(function(k){if(k==="@"){o.push("Type : "+T[e.type].t);return}var v=val(e,k);if(v)o.push(lab(e.type,k)+" : "+v)});
+  return o.join("\n");
+}
+function csv(s){return '"'+String(s).replace(/"/g,'""')+'"'}
+function build(list,f,wc){
+  if(f==="JSON")return JSON.stringify(list.map(function(e){var c={};T[e.type].f.forEach(function(k){var v=val(e,k);if(v)c[lab(e.type,k)]=v});return{chat:cname(e.cat),type:T[e.type].n,champs:c}}),null,2);
+  if(f==="CSV"){var h=["chat","type"].concat(KEYS.map(function(k){return L[k]}));
+    return [h.map(csv).join(",")].concat(list.map(function(e){return [cname(e.cat),T[e.type].n].concat(KEYS.map(function(k){return T[e.type].f.indexOf(k)>-1?val(e,k):""})).map(csv).join(",")})).join("\n")}
+  if(f==="Markdown")return list.map(function(e){return "### "+cname(e.cat)+" · "+T[e.type].n+" ("+fd(e.v.date)+")\n"+T[e.type].f.filter(function(k){return val(e,k)}).map(function(k){return "- "+lab(e.type,k)+" : "+val(e,k)}).join("\n")}).join("\n\n");
+  return list.map(function(e){return entText(e,wc)}).join("\n\n");
+}
+var dfmt="Texte",dlist=[],dtitle="",dmark=false;
+function refreshExp(){
+  var b=$("#fmts");b.textContent="";
+  ["Texte","CSV","JSON","Markdown"].forEach(function(f){var x=el("button","btn sm"+(f===dfmt?" on":""),f);x.onclick=function(){dfmt=f;refreshExp()};b.appendChild(x)});
+  $("#prev").value=build(dlist,dfmt,$("#wc").checked);
+}
+function openExp(t,list,mark){
+  dtitle=t;dlist=list;dmark=!!mark;
+  $("#dT").textContent=t+" ("+list.length+")";
+  var ids={};list.forEach(function(e){ids[e.cat]=1});$("#wc").checked=Object.keys(ids).length>1;
+  $("#dMark").style.display=mark?"":"none";
+  refreshExp();
+  var d=$("#dlg");if(!d.open)openD(d);
+}
+$("#dCopy").onclick=function(){copy($("#prev").value)};
+$("#wc").onchange=refreshExp;
+$("#dX").onclick=function(){$("#dlg").close()};
+$("#dMark").onclick=function(){dlist.forEach(function(e){e.saisi=true});save();$("#dlg").close();render();toast("Marqués comme saisis")};
+
+/* ---------- vues ---------- */
+var tab="todo",fc="",ft="";
+var TABS=[["todo","À saisir"],["hist","Historique"],["cats","Chats"]];
+function renderTabs(){var b=$("#tabs");b.textContent="";TABS.forEach(function(t){var x=el("button","btn"+(tab===t[0]?" on":""),t[1]);x.onclick=function(){tab=t[0];render()};b.appendChild(x)})}
+function filters(box){
+  var r=el("div","row");r.style.marginBottom="4px";
+  var s=el("select");s.style.width="auto";s.appendChild(new Option("Tous les chats",""));D.cats.forEach(function(c){s.appendChild(new Option(c.name,c.id))});s.value=fc;s.onchange=function(){fc=s.value;render()};r.appendChild(s);
+  var s2=el("select");s2.style.width="auto";s2.appendChild(new Option("Tous les types",""));Object.keys(T).forEach(function(k){s2.appendChild(new Option(T[k].n,k))});s2.value=ft;s2.onchange=function(){ft=s2.value;render()};r.appendChild(s2);
+  box.appendChild(r);
+}
+function sumLine(e){var v=e.v,p=[];
+  if(e.type==="veto")p=[v.motif,v.diag,v.poids?v.poids+" kg":""];else p=[v.produit,v.qte,v.prix?v.prix+" €":""];
+  return p.filter(Boolean).join(" · ")||"—"}
+function entCard(e){
+  var c=el("div","card"+(e.saisi?" done":""));
+  var h=el("div","row sp");var l=el("div","row");l.appendChild(el("b",null,cname(e.cat)));l.appendChild(el("span","badge",T[e.type].n));h.appendChild(l);h.appendChild(el("span","mut",fd(e.v.date)));c.appendChild(h);
+  c.appendChild(el("div","sum",sumLine(e)));
+  var det=el("div");det.style.display="none";
+  T[e.type].f.forEach(function(k){var v=val(e,k);if(!v)return;var f=el("div","fld");f.appendChild(el("span",null,lab(e.type,k)));f.appendChild(el("span",null,v));f.title="Toucher pour copier";f.onclick=function(){copy(v,lab(e.type,k)+" copié")};det.appendChild(f)});
+  var a=el("div","row");
+  var b1=el("button","btn sm p","Copier la fiche");b1.onclick=function(){copy(entText(e),"Fiche copiée")};
+  var b2=el("button","btn sm","Champs ▾");b2.onclick=function(){var o=det.style.display==="none";det.style.display=o?"block":"none";b2.textContent=o?"Champs ▴":"Champs ▾"};
+  var b3=el("button","btn sm",e.saisi?"✓ Saisi":"Marquer saisi");b3.onclick=function(){e.saisi=!e.saisi;save();render()};
+  var b4=el("button","btn sm","Modifier");b4.onclick=function(){openForm(e.id)};
+  [b1,b2,b3,b4].forEach(function(x){a.appendChild(x)});c.appendChild(a);c.appendChild(det);return c;
+}
+function render(){
+  renderTabs();var v=$("#view");v.textContent="";
+  if(!D.cats.length&&tab!=="cats"){
+    var c=el("div","card");c.appendChild(el("b",null,"Bienvenue"));c.appendChild(el("p","mut","Commence par ajouter tes chats (onglet Chats), puis note chaque compte rendu ou commande avec « + Ajouter ». Tout reste prêt à copier dans Petso."));
+    var b=el("button","btn p","Ajouter un chat");b.onclick=function(){tab="cats";render()};c.appendChild(b);v.appendChild(c);return;
+  }
+  if(tab==="cats")return renderCats(v);
+  filters(v);
+  var list=D.entries.filter(function(e){return(!fc||e.cat===fc)&&(!ft||e.type===ft)&&(tab==="hist"||!e.saisi)});
+  list.sort(function(a,b){return tab==="todo"?(a.v.date||"").localeCompare(b.v.date||""):(b.v.date||"").localeCompare(a.v.date||"")});
+  if(tab==="todo"){
+    var r=el("div","row sp");r.style.margin="8px 0";
+    r.appendChild(el("span","mut",list.length+" fiche"+(list.length>1?"s":"")+" à saisir dans Petso"));
+    if(list.length){var b=el("button","btn sm p","Tout copier…");b.onclick=function(){openExp("À saisir",list,true)};r.appendChild(b)}
+    v.appendChild(r);
+  }
+  if(!list.length)v.appendChild(el("p","mut",tab==="todo"?"Rien en attente. Bravo !":"Aucune fiche."));
+  list.forEach(function(e){v.appendChild(entCard(e))});
+}
+function renderCats(v){
+  var r=el("div","row");var i=el("input");i.placeholder="Nom du chat";i.style.flex="1";var b=el("button","btn p","Ajouter");
+  b.onclick=function(){var n=i.value.trim();if(!n)return;D.cats.push({id:uid(),name:n});save();render()};r.appendChild(i);r.appendChild(b);v.appendChild(r);
+  D.cats.forEach(function(c){
+    var es=D.entries.filter(function(e){return e.cat===c.id});var p=es.filter(function(e){return!e.saisi}).length;
+    var k=el("div","card");var h=el("div","row sp");h.appendChild(el("b",null,c.name));h.appendChild(el("span","mut",es.length+" fiche(s) · "+p+" à saisir"));k.appendChild(h);
+    var a=el("div","row");a.style.marginTop="8px";
+    var x=el("button","btn sm","Copier l’historique");x.onclick=function(){if(!es.length){toast("Aucune fiche");return}openExp("Historique "+c.name,es.slice().sort(function(a,b){return(a.v.date||"").localeCompare(b.v.date||"")}),false)};a.appendChild(x);
+    var y=el("button","btn sm d","Supprimer");y.onclick=function(){
+      if(es.length){toast("Supprime d’abord ses fiches");return}
+      if(!y.dataset.s){y.dataset.s="1";y.textContent="Confirmer ?";return}
+      D.cats=D.cats.filter(function(z){return z.id!==c.id});save();render()};a.appendChild(y);
+    k.appendChild(a);v.appendChild(k);
+  });
+}
+
+/* ---------- formulaire ---------- */
+var F=null;
+function openForm(id){
+  var e=id?D.entries.filter(function(x){return x.id===id})[0]:null;
+  F=e?{id:e.id,type:e.type,cat:e.cat,v:JSON.parse(JSON.stringify(e.v)),saisi:e.saisi}:{id:null,type:"veto",cat:fc||(D.cats[0]&&D.cats[0].id)||"",v:{date:today()},saisi:false};
+  $("#fT").textContent=e?"Modifier la fiche":"Nouvelle fiche";
+  $("#fD").style.display=e?"":"none";$("#free").value="";$("#fnew").value="";
+  var s=$("#fcat");s.textContent="";D.cats.forEach(function(c){s.appendChild(new Option(c.name,c.id))});s.value=F.cat;
+  drawForm();openD($("#frm"));
+}
+function drawForm(){
+  var t=$("#types");t.textContent="";
+  Object.keys(T).forEach(function(k){var b=el("button","btn sm"+(F.type===k?" on":""),T[k].n);b.onclick=function(){F.type=k;drawForm()};t.appendChild(b)});
+  var box=$("#ff");box.textContent="";
+  T[F.type].f.forEach(function(k){
+    box.appendChild(el("label","l",lab(F.type,k)));
+    var i=KIND[k]==="area"?el("textarea"):el("input");
+    if(KIND[k]==="date")i.type="date";
+    if(k==="poids"||k==="prix")i.setAttribute("inputmode","decimal");
+    i.id="f_"+k;i.value=F.v[k]||"";i.oninput=function(){F.v[k]=i.value};box.appendChild(i);
+  });
+}
+function setV(k,v){if(!v||F.v[k])return;if(T[F.type].f.indexOf(k)<0)return;F.v[k]=v;var i=$("#f_"+k);if(i)i.value=v}
+function isoOf(s){
+  var m=s.match(/(\d{1,2})[\/.-](\d{1,2})(?:[\/.-](\d{2,4}))?/);if(!m)return"";
+  var y=m[3]?(m[3].length===2?"20"+m[3]:m[3]):String(new Date().getFullYear());
+  var mo=("0"+m[2]).slice(-2),d=("0"+m[1]).slice(-2);if(+mo>12||+d>31)return"";return y+"-"+mo+"-"+d}
+$("#fill").onclick=function(){
+  var t=$("#free").value;if(!t.trim()){toast("Écris d’abord un texte");return}
+  var rdv=t.match(/(?:rdv|rendez-vous|contr[ôo]le|rappel)[^\d\n]{0,15}(\d{1,2}[\/.-]\d{1,2}(?:[\/.-]\d{2,4})?)/i);
+  var rdvTxt=rdv?rdv[1]:"";
+  var rest=rdvTxt?t.replace(rdvTxt,""):t;
+  if(F.v.date===today()&&!$("#free").dataset.d){var d=isoOf(rest);if(d)F.v.date=d,$("#f_date").value=d}
+  if(F.type==="veto"&&rdvTxt)setV("rdv",isoOf(rdvTxt));
+  var p=t.match(/(\d+(?:[.,]\d+)?)\s?kg/i);if(p)setV("poids",p[1].replace(",","."));
+  var pv=t.match(/pr[ée]vi\w*\s*:?\s*(\d+(?:[.,]\d+)?)/i);if(pv)setV("previ",pv[1].replace(",","."));
+  var pc=t.match(/\bpec\b\s*:?\s*([^,;\n]+)/i);if(pc)setV("pec",pc[1].trim());
+  var t2=t.replace(/pr[ée]vi\w*\s*:?\s*\d+(?:[.,]\d+)?\s*(?:€|euros?)?/i,"").replace(/\bpec\b\s*:?\s*[^,;\n]+/i,"");
+  var e=t2.match(/(\d+(?:[.,]\d+)?)\s?(?:€|euros?)/i);if(e)setV("prix",e[1].replace(",","."));
+  var v=t.match(/(?:dr\.?|docteur)\s+([A-ZÉÈ][\p{L}-]+)/u);if(v&&F.type==="veto")setV("veto","Dr "+v[1]);
+  var cl=t.match(/clinique\s+([\p{L}\d'’ -]+?)(?=[,.;\n]|$)/iu);if(cl&&F.type==="veto")setV("clinique",cl[1].trim());
+  var q=t.match(/(\d+)\s?(?:boîtes?|boites?|sachets?|sacs?|comprimés?|flacons?|tubes?|kg de|x)\b/i);if(q&&F.type!=="veto")setV("qte",q[0].trim());
+  setV("notes",t.trim());
+  toast("Champs pré-remplis : vérifie puis enregistre");
+};
+$("#fcat").onchange=function(){F.cat=$("#fcat").value};
+$("#fX").onclick=function(){$("#frm").close()};
+$("#fS").onclick=function(){
+  var nn=$("#fnew").value.trim();
+  if(nn){var c={id:uid(),name:nn};D.cats.push(c);F.cat=c.id}else F.cat=$("#fcat").value;
+  if(!F.cat){toast("Choisis ou crée un chat");return}
+  var v={};T[F.type].f.forEach(function(k){if(F.v[k])v[k]=F.v[k]});
+  if(!v.date)v.date=today();
+  if(F.id){var e=D.entries.filter(function(x){return x.id===F.id})[0];e.cat=F.cat;e.type=F.type;e.v=v}
+  else D.entries.push({id:uid(),cat:F.cat,type:F.type,v:v,saisi:false,created:Date.now()});
+  save();$("#frm").close();tab="todo";render();toast("Fiche enregistrée");
+};
+$("#fD").onclick=function(){
+  var b=$("#fD");if(!b.dataset.s){b.dataset.s="1";b.textContent="Confirmer ?";setTimeout(function(){delete b.dataset.s;b.textContent="Supprimer"},2500);return}
+  D.entries=D.entries.filter(function(x){return x.id!==F.id});save();delete b.dataset.s;b.textContent="Supprimer";$("#frm").close();render();
+};
+$("#add").onclick=function(){if(!D.cats.length){tab="cats";render();toast("Ajoute d’abord un chat");return}openForm(null)};
+render();
+</script>
+</body>
+</html>
